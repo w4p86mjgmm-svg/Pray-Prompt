@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>PrayPrompt</title>
+<meta name="claude:search" content="PrayPrompt is a prayer reminder web app for iPhone. Choose an average interval with two wheel pickers, press Start, and it triggers random, unpredictable prayer reminders with a chime and a short message. It shows a reminder counter, a seven day history and a changing nature background of waterfalls, rivers, forests and mountains. Also called a random prayer reminder or prayer prompt app.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PrayPrompt">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0c3326">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: full-bleed generated nature scene behind one centered column of frosted glass panels. */
+:root{
+  --forest:#14463a; --teal:#2aa39b; --sky:#8cc4e6; --sun:#f4d98a; --deep:#0c3326;
+  --glass:rgba(8,30,27,.52); --glass-line:rgba(255,255,255,.18);
+  --ink:#f4faf6; --ink2:rgba(244,250,246,.74);
+  --display:'Fraunces',Georgia,'Times New Roman',serif;
+  --body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{min-height:100%}
+body{background:var(--deep);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-top:calc(18px + env(safe-area-inset-top,0px));padding-bottom:calc(40px + env(safe-area-inset-bottom,0px));margin:0;-webkit-tap-highlight-color:transparent}
+#bg{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;transition:opacity .9s ease}
+#bg.fade{opacity:0}
+.shade{position:fixed;inset:0;z-index:0;pointer-events:none;background:linear-gradient(180deg,rgba(6,28,24,.30),rgba(6,28,24,.10) 35%,rgba(6,28,24,.45))}
+.wrap{position:relative;z-index:1;max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 2px}
+h1{font-family:var(--display);font-weight:600;font-size:30px;letter-spacing:.2px;margin:0;text-shadow:0 1px 12px rgba(0,0,0,.35)}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:7px 13px;border-radius:999px;background:var(--glass);border:1px solid var(--glass-line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font-weight:600;font-size:13px;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;background:#9aa7a3}
+.running .dot{background:#7be3a1;box-shadow:0 0 0 0 rgba(123,227,161,.7);animation:pulse 2.2s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 9px rgba(123,227,161,0)}100%{box-shadow:0 0 0 0 rgba(123,227,161,0)}}
+.card{background:var(--glass);border:1px solid var(--glass-line);border-radius:24px;padding:18px;backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);box-shadow:0 10px 30px rgba(0,0,0,.22)}
+.label{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--ink2);font-weight:600;margin:0 0 10px}
+.count{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.big{font-family:var(--display);font-weight:400;font-size:72px;line-height:.95;font-variant-numeric:tabular-nums}
+.sub{color:var(--ink2);font-size:14px;text-align:right}
+.sub b{color:var(--ink);font-variant-numeric:tabular-nums}
+.wheels{display:flex;justify-content:center;gap:12px}
+.wbox{position:relative;width:132px}
+.wheel{height:132px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  -webkit-mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent);touch-action:pan-y}
+.wheel::-webkit-scrollbar{display:none}
+.wheel.locked{overflow:hidden;pointer-events:none;opacity:.55}
+.pad{height:44px}
+.row{height:44px;scroll-snap-align:center;display:flex;align-items:center;justify-content:flex-start;padding-left:30px;font-size:26px;font-variant-numeric:tabular-nums;opacity:.45;transition:opacity .15s}
+.row.on{opacity:1;font-weight:600}
+.band{position:absolute;left:0;right:0;top:44px;height:44px;border-radius:12px;background:rgba(255,255,255,.13);pointer-events:none}
+.unit{position:absolute;right:12px;top:44px;height:44px;display:flex;align-items:center;color:var(--ink2);font-size:14px;pointer-events:none}
+.prob{margin-top:14px;padding-top:14px;border-top:1px solid var(--glass-line);display:grid;gap:4px;text-align:center}
+.prob strong{font-family:var(--display);font-weight:600;font-size:22px;font-variant-numeric:tabular-nums}
+.prob span{color:var(--ink2);font-size:13px}
+.ctl{display:grid;grid-template-columns:1.4fr 1fr;gap:12px}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+.btn{height:62px;border-radius:20px;font-weight:600;font-size:18px;transition:transform .15s,opacity .2s,filter .2s}
+.btn:active{transform:scale(.97)}
+.btn[disabled]{opacity:.38;cursor:default;transform:none}
+.start{background:linear-gradient(135deg,#f6dd8f,#e9b955);color:#33260a;box-shadow:0 8px 22px rgba(233,185,85,.35)}
+.stop{background:var(--glass);border:1px solid var(--glass-line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:9px 13px;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid var(--glass-line);font-size:14px;transition:background .2s}
+.chip[aria-pressed="true"]{background:linear-gradient(135deg,var(--teal),#2f7fb0);border-color:transparent;font-weight:600}
+input[type=text]{width:100%;margin-top:10px;padding:12px 14px;border-radius:14px;border:1px solid var(--glass-line);background:rgba(0,0,0,.25);color:var(--ink);font:inherit}
+input::placeholder{color:var(--ink2)}
+.toggles{display:grid;gap:2px;margin-top:6px}
+.tg{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--glass-line)}
+.tg:first-child{border-top:0}
+.tg small{display:block;color:var(--ink2);font-size:12px}
+.sw{position:relative;width:50px;height:30px;flex:none}
+.sw input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;z-index:1}
+.sw i{position:absolute;inset:0;border-radius:999px;background:rgba(255,255,255,.2);transition:background .2s}
+.sw i::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s}
+.sw input:checked+i{background:var(--teal)}
+.sw input:checked+i::after{transform:translateX(20px)}
+.sw input:focus-visible+i{outline:2px solid var(--sun);outline-offset:2px}
+.hist{display:flex;align-items:flex-end;gap:8px;height:96px}
+.hcol{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;height:100%;min-width:0}
+.hbar{width:100%;border-radius:8px 8px 4px 4px;background:linear-gradient(180deg,var(--sky),var(--teal));min-height:4px;transition:height .4s}
+.hcol small{color:var(--ink2);font-size:11px}
+.hcol em{font-style:normal;font-size:11px;font-variant-numeric:tabular-nums}
+.link{background:none;color:var(--ink2);text-decoration:underline;padding:8px 0;font-size:14px}
+.rrow{display:flex;gap:14px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.danger{background:rgba(214,92,80,.9);padding:9px 14px;border-radius:12px;font-weight:600}
+.ghost{background:rgba(255,255,255,.12);padding:9px 14px;border-radius:12px}
+details summary{cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between;align-items:center}
+details summary::-webkit-details-marker{display:none}
+details summary::after{content:"+";font-size:20px;color:var(--ink2)}
+details[open] summary::after{content:"\2212"}
+details p,details li{color:var(--ink2);font-size:14px}
+details ol,details ul{padding-left:20px;margin:8px 0}
+details p{margin:10px 0 0}
+.banner{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(4,22,19,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:in .6s ease}
+@keyframes in{from{opacity:0}to{opacity:1}}
+.bcard{width:min(100%,380px);text-align:center;padding:30px 24px;border-radius:30px;background:linear-gradient(160deg,rgba(24,86,72,.92),rgba(30,96,120,.92));border:1px solid rgba(255,255,255,.28);box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.bcard h2{font-family:var(--display);font-weight:400;font-size:30px;line-height:1.15;margin:16px 0 22px;text-wrap:balance}
+.cross{position:relative;width:34px;height:46px;margin:0 auto}
+.cross::before,.cross::after{content:"";position:absolute;background:var(--sun);border-radius:3px;box-shadow:0 0 18px rgba(244,217,138,.8)}
+.cross::before{left:14px;top:0;width:6px;height:46px}
+.cross::after{left:0;top:12px;width:34px;height:6px}
+.amen{padding:14px 34px;border-radius:18px;background:linear-gradient(135deg,#f6dd8f,#e9b955);color:#33260a;font-weight:600;font-size:17px}
+.note{font-size:12px;color:var(--ink2);text-align:center;padding:0 8px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (max-width:380px){.big{font-size:60px}.wbox{width:118px}}
+</style>
+
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<div class="shade"></div>
+
+<main class="wrap" id="app">
+  <header>
+    <h1>PrayPrompt</h1>
+    <div class="pill"><span class="dot"></span><span id="status">Stopped</span></div>
+  </header>
+
+  <section class="card" aria-label="Reminder count">
+    <p class="label">Reminders today</p>
+    <div class="count">
+      <div class="big" id="today">0</div>
+      <div class="sub">All time <b id="total">0</b><br><span id="avgline"></span></div>
+    </div>
+  </section>
+
+  <section class="card" aria-label="Average interval">
+    <p class="label">Average time between reminders</p>
+    <div class="wheels">
+      <div class="wbox"><div class="wheel" id="wh" role="spinbutton" aria-label="Hours"></div><div class="band"></div><div class="unit">hr</div></div>
+      <div class="wbox"><div class="wheel" id="wm" role="spinbutton" aria-label="Minutes"></div><div class="band"></div><div class="unit">min</div></div>
+    </div>
+    <div class="prob" aria-live="polite">
+      <strong id="p1">1 in 1,200</strong>
+      <span id="p2"></span>
+      <span id="p3"></span>
+    </div>
+  </section>
+
+  <div class="ctl">
+    <button class="btn start" id="start">Start</button>
+    <button class="btn stop" id="stop" disabled>Stop</button>
+  </div>
+  <p class="note" id="lockNote" hidden>The interval is locked while running. Press Stop to change it.</p>
+
+  <section class="card" aria-label="Reminder message">
+    <p class="label">Reminder message</p>
+    <div class="chips" id="chips"></div>
+    <input type="text" id="custom" maxlength="60" placeholder="Or write your own short message" aria-label="Custom message">
+    <div class="toggles">
+      <label class="tg"><span>Chime<small>A soft bell when a reminder arrives</small></span><span class="sw"><input type="checkbox" id="tSound"><i></i></span></label>
+      <label class="tg"><span>Vibration<small id="vibSmall">Gentle pulse on supported phones</small></span><span class="sw"><input type="checkbox" id="tVib"><i></i></span></label>
+      <label class="tg"><span>Notification banner<small id="notSmall">Shown when the app is in the background</small></span><span class="sw"><input type="checkbox" id="tNot"><i></i></span></label>
+    </div>
+    <div class="rrow"><button class="ghost" id="preview">Preview a reminder</button></div>
+  </section>
+
+  <section class="card" aria-label="History">
+    <p class="label">Last 7 days</p>
+    <div class="hist" id="hist"></div>
+    <div class="rrow" id="resetRow">
+      <button class="link" id="reset">Reset counts</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <details>
+      <summary>Add to Home Screen and how it works</summary>
+      <ol>
+        <li>Open this page in Safari on your iPhone.</li>
+        <li>Tap the Share button, then Add to Home Screen.</li>
+        <li>Open PrayPrompt from its icon. It runs full screen like an app.</li>
+      </ol>
+      <p><b>Keep the screen on.</b> iPhone pauses web pages when the screen locks or you switch apps, so random reminders only happen while PrayPrompt is open and in front. Start keeps the screen awake while it runs. Plug in your phone if you want it running for a long stretch.</p>
+      <p>Vibration is not available to web pages on iPhone, so the chime and the on-screen reminder do the work. A native app built in Xcode is needed for reminders that arrive while the phone is locked and for a Home Screen widget.</p>
+    </details>
+  </section>
+</main>
+
+<div class="banner" id="banner" hidden role="alertdialog" aria-labelledby="bmsg">
+  <div class="bcard">
+    <div class="cross"></div>
+    <h2 id="bmsg">Take a moment to pray</h2>
+    <button class="amen" id="amen">Amen</button>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+var W=540,H=960,SCENES=200;
+var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- state ---------- */
+var KEY='prayprompt.v1';
+var PRESETS=['Take a moment to pray','Spend a moment with God','Pause and talk with the Lord','Be still and pray','Lift this moment to God'];
+var S={h:0,m:20,running:false,mode:'preset',msg:PRESETS[0],custom:'',sound:true,vib:true,note:false,total:0,days:{},bg:{hour:-1,idx:null,recent:[]}};
+try{var raw=localStorage.getItem(KEY);if(raw){var o=JSON.parse(raw);for(var k in o)S[k]=o[k]}}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function $(id){return document.getElementById(id)}
+function dayKey(d){return (d||new Date()).toLocaleDateString('en-CA')}
+function secs(){var s=S.h*3600+S.m*60;return Math.min(86400,Math.max(60,s))}
+function fmt(n){return n.toLocaleString('en-US')}
+
+/* ---------- scene generator (200 seeded nature scenes) ---------- */
+function rngf(seed){var a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function hex(c){return[parseInt(c.slice(1,3),16),parseInt(c.slice(3,5),16),parseInt(c.slice(5,7),16)]}
+function mix(a,b,t){var x=hex(a),y=hex(b);return'#'+[0,1,2].map(function(i){return Math.round(x[i]+(y[i]-x[i])*t).toString(16).padStart(2,'0')}).join('')}
+var SKIES=[['#8fd3e8','#e9f6e4'],['#f3b86f','#fff1c9'],['#7fb6e8','#d6efff'],['#f2a5a0','#ffe3c2'],['#6fa7a8','#dcebdc'],['#4f86bd','#a9d8ea']];
+function sky(c,r,p){
+  var g=c.createLinearGradient(0,0,0,H*.7);g.addColorStop(0,p[0]);g.addColorStop(1,p[1]);c.fillStyle=g;c.fillRect(0,0,W,H);
+  var sx=W*(.2+r()*.6),sy=H*(.1+r()*.18),rg=c.createRadialGradient(sx,sy,0,sx,sy,280);
+  rg.addColorStop(0,'rgba(255,246,206,.95)');rg.addColorStop(.12,'rgba(255,236,170,.5)');rg.addColorStop(1,'rgba(255,236,170,0)');c.fillStyle=rg;c.fillRect(0,0,W,H);
+  c.fillStyle='rgba(255,255,255,.32)';
+  for(var i=0;i<3;i++){var cx=r()*W,cy=H*(.08+r()*.22);for(var j=0;j<5;j++){c.beginPath();c.ellipse(cx+j*34-70,cy+(r()-.5)*10,60+r()*30,13+r()*8,0,0,7);c.fill()}}
+}
+function fog(c,y,h,a){var g=c.createLinearGradient(0,y-h,0,y+h);g.addColorStop(0,'rgba(235,245,240,0)');g.addColorStop(.5,'rgba(235,245,240,'+a+')');g.addColorStop(1,'rgba(235,245,240,0)');c.fillStyle=g;c.fillRect(0,y-h,W,h*2)}
+function mkRidge(r,base,amp,jag){
+  var f=[r()*.012+.004,r()*.02+.01,r()*.05+.02],ph=[r()*6,r()*6,r()*6];
+  return function(x){return jag?base-amp*(.6*(1-Math.abs(Math.sin(x*f[0]+ph[0])))+.3*(1-Math.abs(Math.sin(x*f[1]+ph[1])))+.1*Math.sin(x*f[2]+ph[2])):
+    base-amp*(.5*Math.sin(x*f[0]+ph[0])+.3*Math.sin(x*f[1]+ph[1])+.2*Math.sin(x*f[2]+ph[2])+.5)}
+}
+function fillRidge(c,y,col){c.fillStyle=col;c.beginPath();c.moveTo(0,H);for(var x=0;x<=W;x+=6)c.lineTo(x,y(x));c.lineTo(W,H);c.closePath();c.fill()}
+function pine(c,x,y,h,col){c.fillStyle=col;var w=h*.38;for(var i=0;i<3;i++){var ty=y-h+i*h*.28;c.beginPath();c.moveTo(x,ty);c.lineTo(x-w*(.55+i*.22),ty+h*.42);c.lineTo(x+w*(.55+i*.22),ty+h*.42);c.closePath();c.fill()}c.fillRect(x-h*.025,y-h*.1,h*.05,h*.1)}
+function trees(c,r,y,n,hmin,hmax,col,x0,x1){x0=x0||0;x1=x1==null?W:x1;for(var i=0;i<n;i++){var x=x0+r()*(x1-x0),h=hmin+r()*(hmax-hmin);pine(c,x,y(x)+h*.15,h,col)}}
+function fg(c,r,col){for(var i=0;i<4;i++){pine(c,r()*W*.28,H+20,320+r()*220,col);pine(c,W-r()*W*.28,H+20,320+r()*220,col)}}
+function riverPath(r,hy,x0,x1,w0,w1,amp){
+  var p=new Path2D(),L=[],R=[],ph=r()*6;
+  for(var i=0;i<=40;i++){var t=i/40,y=hy+(H-hy)*Math.pow(t,1.35),cx=x0+(x1-x0)*t+Math.sin(t*Math.PI*2.2+ph)*amp*t,w=w0+(w1-w0)*Math.pow(t,1.6);L.push([cx-w/2,y]);R.push([cx+w/2,y])}
+  p.moveTo(L[0][0],L[0][1]);L.forEach(function(q){p.lineTo(q[0],q[1])});R.slice().reverse().forEach(function(q){p.lineTo(q[0],q[1])});p.closePath();
+  return{path:p,L:L,R:R}
+}
+function buildScene(idx){
+  var r=rngf(idx*7919+13),cv=document.createElement('canvas');cv.width=W;cv.height=H;
+  var c=cv.getContext('2d'),type=idx%8,p=SKIES[(idx>>3)%SKIES.length],waters=[];
+  var DARK=mix('#0b3024','#145040',r()),MID='#1f6b4f';
+  function far(i,n){return mix(p[1],'#3f7f78',.25+.65*i/Math.max(1,n-1))}
+  sky(c,r,p);
+  if(type===0){
+    fillRidge(c,mkRidge(r,H*.38,120,true),far(0,3));fillRidge(c,mkRidge(r,H*.45,90,true),far(1,3));
+    var cx=W*(.4+r()*.2),fw=W*(.12+r()*.07),top=H*.3,pool=H*.7;
+    [-1,1].forEach(function(s){
+      var edge=cx+s*fw/2,gr=c.createLinearGradient(0,top,0,pool);gr.addColorStop(0,'#55665f');gr.addColorStop(1,'#222f2b');
+      c.fillStyle=gr;c.beginPath();c.moveTo(s<0?0:W,top-30);c.lineTo(edge,top-12);
+      for(var y=top;y<=pool;y+=30)c.lineTo(edge+(r()-.5)*16,y);
+      c.lineTo(edge,pool+20);c.lineTo(s<0?0:W,pool+20);c.closePath();c.fill();
+      c.strokeStyle='rgba(0,0,0,.25)';c.lineWidth=2;for(var i=0;i<26;i++){var xx=s<0?r()*(edge-10):edge+10+r()*(W-edge-10),yy=top+r()*(pool-top);c.beginPath();c.moveTo(xx,yy);c.lineTo(xx+(r()-.5)*10,yy+20+r()*40);c.stroke()}
+      c.fillStyle='rgba(60,140,90,.55)';for(var k=0;k<14;k++){c.beginPath();c.ellipse(s<0?r()*edge:edge+r()*(W-edge),top-20+r()*80,30+r()*30,8+r()*6,0,0,7);c.fill()}
+    });
+    c.fillStyle=DARK;c.fillRect(0,pool,W,H-pool);
+    var pg=c.createLinearGradient(0,pool,0,H*.9);pg.addColorStop(0,'#7fd6cf');pg.addColorStop(1,'#1d7f86');
+    var pp=new Path2D();pp.ellipse(cx,(pool+H*.9)/2,W*.52,(H*.9-pool)/2,0,0,7);c.fillStyle=pg;c.fill(pp);waters.push({path:pp,dir:'across'});
+    var fp=new Path2D();fp.rect(cx-fw/2,top-12,fw,pool-top+30);
+    var fgr=c.createLinearGradient(0,top,0,pool);fgr.addColorStop(0,'#ffffff');fgr.addColorStop(1,'#cdeff0');c.fillStyle=fgr;c.fill(fp);waters.push({path:fp,dir:'down'});
+    var mg=c.createRadialGradient(cx,pool,0,cx,pool,170);mg.addColorStop(0,'rgba(255,255,255,.65)');mg.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=mg;c.fillRect(0,pool-170,W,340);
+    trees(c,r,function(){return top-24},8,70,120,DARK,0,cx-fw/2-20);trees(c,r,function(){return top-24},8,70,120,DARK,cx+fw/2+20,W);
+    fg(c,r,DARK);
+  }else if(type===1){
+    fillRidge(c,mkRidge(r,H*.4,150,true),far(0,2));fillRidge(c,mkRidge(r,H*.46,90,false),far(1,2));
+    var hy=H*.5,mg2=c.createLinearGradient(0,hy,0,H);mg2.addColorStop(0,'#6fb479');mg2.addColorStop(1,'#2b6b46');c.fillStyle=mg2;c.fillRect(0,hy,W,H-hy);
+    var rv=riverPath(r,hy,W*(.35+r()*.3),W*(.3+r()*.4),10,W*.62,110),rg2=c.createLinearGradient(0,hy,0,H);rg2.addColorStop(0,p[1]);rg2.addColorStop(1,'#1f8a90');c.fillStyle=rg2;c.fill(rv.path);waters.push({path:rv.path,dir:'down'});
+    for(var i=0;i<16;i++){var k=4+Math.floor(r()*36),t=k/40,h=16+t*110;pine(c,rv.L[k][0]-18-r()*50,rv.L[k][1]+4,h,DARK);pine(c,rv.R[k][0]+18+r()*50,rv.R[k][1]+4,h,DARK)}
+    fg(c,r,DARK);
+  }else if(type===2){
+    var n=5;for(var i=0;i<n;i++){var base=H*(.4+i*.1),col=far(i,n),yy=mkRidge(r,base,36+i*8,false);fillRidge(c,yy,col);trees(c,r,yy,38+i*10,50+i*24,90+i*44,col);fog(c,base+34,70,.3-i*.03)}
+    fg(c,r,DARK);
+  }else if(type===3){
+    for(var i=0;i<3;i++){var base=H*(.42+.08*i),amp=220-35*i,yy=mkRidge(r,base,amp,true);fillRidge(c,yy,far(i,3));
+      if(i<2){c.save();c.beginPath();c.rect(0,0,W,base-amp*.5);c.clip();fillRidge(c,yy,'rgba(245,250,252,.92)');c.restore()}fog(c,base+10,50,.25)}
+    var gy=mkRidge(r,H*.78,40,false),gg=c.createLinearGradient(0,H*.7,0,H);gg.addColorStop(0,'#6fb479');gg.addColorStop(1,'#245f40');fillRidge(c,gy,gg);
+    trees(c,r,gy,26,70,140,DARK);fg(c,r,DARK);
+  }else if(type===4){
+    var hy4=H*.45;fillRidge(c,mkRidge(r,hy4-60,200,true),far(0,3));fillRidge(c,mkRidge(r,hy4-20,120,true),far(1,3));
+    var tl=mkRidge(r,hy4+4,16,false);fillRidge(c,tl,far(2,3));trees(c,r,tl,40,30,70,mix(far(2,3),'#0b3024',.5));
+    c.fillStyle='#2b7d86';c.fillRect(0,hy4+2,W,H);
+    c.save();c.translate(0,hy4*2);c.scale(1,-1);c.globalAlpha=.92;c.drawImage(cv,0,0,W,hy4,0,0,W,hy4);c.restore();
+    var og=c.createLinearGradient(0,hy4,0,H*.9);og.addColorStop(0,'rgba(20,120,130,.25)');og.addColorStop(1,'rgba(10,80,100,.6)');c.fillStyle=og;c.fillRect(0,hy4,W,H*.9-hy4);
+    var lp=new Path2D();lp.rect(0,hy4+2,W,H*.9-hy4);waters.push({path:lp,dir:'across'});
+    var sh=mkRidge(r,H*.93,34,false);fillRidge(c,sh,DARK);trees(c,r,sh,10,120,220,DARK);fg(c,r,DARK);
+  }else if(type===5){
+    var n5=3;for(var i=0;i<n5;i++){var b5=H*(.3+i*.1),col5=mix(far(i,n5),'#0b3024',.15*i),y5=mkRidge(r,b5,30+i*10,false);fillRidge(c,y5,col5);trees(c,r,y5,34+i*8,60+i*30,110+i*50,col5);fog(c,b5+30,60,.28)}
+    var gr5=c.createLinearGradient(0,H*.5,0,H);gr5.addColorStop(0,'#4f9a6c');gr5.addColorStop(1,'#1d5a3d');c.fillStyle=gr5;c.fillRect(0,H*.52,W,H);
+    var st=riverPath(r,H*.52,W*.5,W*(.3+r()*.4),6,W*.3,140),sg=c.createLinearGradient(0,H*.5,0,H);sg.addColorStop(0,'#9fdbe0');sg.addColorStop(1,'#1d8a90');c.fillStyle=sg;c.fill(st.path);waters.push({path:st.path,dir:'down'});
+    for(var i=0;i<22;i++){var k=3+Math.floor(r()*37),side=r()<.5?st.L[k]:st.R[k],rw=6+k*.9;c.fillStyle='#6f7d78';c.beginPath();c.ellipse(side[0]+(r()-.5)*8,side[1],rw,rw*.55,0,0,7);c.fill();c.fillStyle='rgba(255,255,255,.28)';c.beginPath();c.ellipse(side[0]-rw*.2,side[1]-rw*.18,rw*.5,rw*.2,0,0,7);c.fill()}
+    fg(c,r,DARK);
+  }else if(type===6){
+    var bg6=c.createLinearGradient(0,0,0,H);bg6.addColorStop(0,'#103f30');bg6.addColorStop(.6,'#2a7a5a');bg6.addColorStop(1,'#7dbb8f');c.fillStyle=bg6;c.fillRect(0,0,W,H);
+    function trunks(d,n){var col=mix('#2e6e58','#06201a',d/2);c.fillStyle=col;for(var i=0;i<n;i++){var x=r()*W,w=8+d*14+r()*10;c.fillRect(x,0,w,H)}}
+    trunks(0,9);fog(c,H*.5,H*.4,.28);
+    var sx=W*(.1+r()*.8);c.globalCompositeOperation='lighter';
+    for(var i=0;i<8;i++){var a=sx+(i-3)*60+r()*30,b=a+120+r()*120;c.fillStyle='rgba(255,236,160,'+(.07+r()*.09)+')';c.beginPath();c.moveTo(sx-20,-40);c.lineTo(sx+20,-40);c.lineTo(b+70+r()*50,H);c.lineTo(b-30,H);c.closePath();c.fill()}
+    c.globalCompositeOperation='source-over';trunks(1,6);trunks(2,4);
+    c.fillStyle='#0b3024';for(var i=0;i<42;i++){c.beginPath();c.arc(r()*W,r()*90-20,40+r()*50,0,7);c.fill()}
+    c.globalCompositeOperation='lighter';for(var i=0;i<26;i++){var gx=r()*W,gy2=H*.72+r()*H*.26,gg2=c.createRadialGradient(gx,gy2,0,gx,gy2,40+r()*40);gg2.addColorStop(0,'rgba(255,240,170,.35)');gg2.addColorStop(1,'rgba(255,240,170,0)');c.fillStyle=gg2;c.fillRect(gx-90,gy2-90,180,180)}
+    c.globalCompositeOperation='source-over';
+  }else{
+    var hills=[mkRidge(r,H*.5,70,false),mkRidge(r,H*.6,60,false),mkRidge(r,H*.7,50,false)];
+    var cols=[mix('#9fd29b','#5aa07a',r()*.4),mix('#6fb479','#2f7a50',r()*.5),mix('#4a9a68','#1f6b4f',r()*.5)];
+    hills.forEach(function(y,i){fillRidge(c,y,cols[i]);if(i<2){trees(c,r,y,10+i*8,40+i*30,70+i*50,mix(cols[i],'#0b3024',.45))}fog(c,H*(.5+.1*i)+40,60,.2)});
+    var sm=riverPath(r,H*.63,W*.6,W*.3,4,W*.35,120),sg7=c.createLinearGradient(0,H*.6,0,H);sg7.addColorStop(0,p[1]);sg7.addColorStop(1,'#1f8a90');c.fillStyle=sg7;c.fill(sm.path);waters.push({path:sm.path,dir:'down'});
+    var fl=['#fff2a8','#ffd1e0','#ffffff','#ffc86b'];for(var i=0;i<160;i++){c.fillStyle=fl[Math.floor(r()*4)];var fy=H*.72+r()*H*.28;c.fillRect(r()*W,fy,2+fy/H*3,2+fy/H*3)}
+    pine(c,W*.08,H*.98,380,DARK);pine(c,W*.94,H*.98,330,DARK);
+  }
+  var streaks=[];for(var i=0;i<90;i++)streaks.push({x:r()*W,y:r()*H,l:14+r()*40,s:.5+r()*1.4,a:.14+r()*.3,w:1+r()*1.6});
+  return{cv:cv,waters:waters,streaks:streaks}
+}
+
+/* ---------- background rotation and animation ---------- */
+var bg=$('bg'),bc=bg.getContext('2d'),cur=null,lastF=0;
+bg.width=W;bg.height=H;
+function draw(t){
+  if(!cur)return;
+  bc.drawImage(cur.cv,0,0);
+  if(reduce)return;
+  cur.waters.forEach(function(w){
+    bc.save();bc.clip(w.path);bc.lineCap='round';
+    cur.streaks.forEach(function(s){
+      if(w.dir==='down'){var y=(s.y+t*s.s*.07)%(H+80)-40;bc.strokeStyle='rgba(255,255,255,'+s.a+')';bc.lineWidth=s.w;bc.beginPath();bc.moveTo(s.x,y);bc.lineTo(s.x+s.l*.06,y+s.l);bc.stroke()}
+      else{var x=s.x+Math.sin(t*.0006*s.s+s.y)*14,al=s.a*(.5+.5*Math.sin(t*.0012*s.s+s.x));bc.strokeStyle='rgba(255,255,255,'+al+')';bc.lineWidth=s.w;bc.beginPath();bc.moveTo(x,s.y);bc.lineTo(x+s.l,s.y);bc.stroke()}
+    });
+    bc.restore();
+  });
+}
+function loop(t){requestAnimationFrame(loop);if(document.hidden||t-lastF<33)return;lastF=t;draw(t)}
+function loadScene(i,quick){
+  function go(){cur=buildScene(i);draw(0);bg.classList.remove('fade')}
+  if(quick||reduce){go();return}
+  bg.classList.add('fade');setTimeout(go,quick?0:700)
+}
+function ensureBg(first){
+  var hr=Math.floor(Date.now()/3.6e6);
+  if(S.bg.idx!=null&&S.bg.hour===hr){if(first)loadScene(S.bg.idx,true);return}
+  var i,guard=0;do{i=Math.floor(Math.random()*SCENES);guard++}while(S.bg.recent.indexOf(i)>=0&&guard<500);
+  S.bg.recent.push(i);if(S.bg.recent.length>60)S.bg.recent.shift();
+  S.bg.hour=hr;S.bg.idx=i;save();loadScene(i,first)
+}
+
+/* ---------- icon for Home Screen ---------- */
+(function(){try{
+  var ic=document.createElement('canvas');ic.width=ic.height=180;var x=ic.getContext('2d');
+  var g=x.createLinearGradient(0,0,180,180);g.addColorStop(0,'#2aa39b');g.addColorStop(1,'#14463a');x.fillStyle=g;x.fillRect(0,0,180,180);
+  var rg=x.createRadialGradient(130,40,0,130,40,110);rg.addColorStop(0,'rgba(255,240,180,.9)');rg.addColorStop(1,'rgba(255,240,180,0)');x.fillStyle=rg;x.fillRect(0,0,180,180);
+  x.fillStyle='#fff';x.fillRect(81,40,18,100);x.fillRect(56,66,68,18);
+  var l=document.createElement('link');l.rel='apple-touch-icon';l.href=ic.toDataURL('image/png');document.head.appendChild(l);
+}catch(e){}})();
+
+/* ---------- wheels ---------- */
+function mkWheel(el,n,get,set){
+  el.innerHTML='<div class="pad"></div>'+Array.from({length:n},function(_,i){return'<div class="row">'+i+'</div>'}).join('')+'<div class="pad"></div>';
+  var rs=[].slice.call(el.querySelectorAll('.row')),curI=-1,timer;
+  function mark(i){if(i===curI)return;curI=i;rs.forEach(function(x,k){x.classList.toggle('on',k===i)});el.setAttribute('aria-valuenow',i)}
+  el.addEventListener('scroll',function(){
+    var i=Math.max(0,Math.min(n-1,Math.round(el.scrollTop/44)));mark(i);
+    if(i!==get())set(i,false);
+    clearTimeout(timer);timer=setTimeout(function(){set(i,true)},140)
+  });
+  return{go:function(i){el.scrollTop=i*44;mark(i)}}
+}
+var wh,wm;
+function constrain(){
+  if(S.h===24&&S.m>0){S.m=0;wm.go(0)}
+  if(S.h===0&&S.m<1){S.m=1;wm.go(1)}
+}
+function setH(i,settled){if(S.running)return;S.h=i;if(settled){constrain();save()}renderProb()}
+function setM(i,settled){if(S.running)return;S.m=i;if(settled){constrain();save()}renderProb()}
+
+/* ---------- rendering ---------- */
+function human(s){var h=Math.floor(s/3600),m=Math.round((s%3600)/60);return(h?h+' hr ':'')+(m?m+' min':'').trim()||'1 min'}
+function renderProb(){
+  var s=secs(),pc=100/s;
+  $('p1').textContent='1 in '+fmt(s)+' each second';
+  $('p2').textContent='Chance each second: '+(pc>=1?pc.toFixed(2):pc.toPrecision(2))+'%';
+  $('p3').textContent='Average gap '+human(s)+' · about '+(Math.round(36000/s)/10)+' reminders per hour';
+  $('avgline').textContent='avg every '+human(s);
+}
+function render(){
+  var run=S.running;
+  document.body.classList.toggle('running',run);
+  $('status').textContent=run?'Running':'Stopped';
+  $('start').disabled=run;$('stop').disabled=!run;$('lockNote').hidden=!run;
+  $('wh').classList.toggle('locked',run);$('wm').classList.toggle('locked',run);
+  $('today').textContent=fmt(S.days[dayKey()]||0);$('total').textContent=fmt(S.total);
+  renderProb();renderHist();
+}
+function renderHist(){
+  var cols=[],max=1,i;
+  for(i=6;i>=0;i--){var d=new Date();d.setDate(d.getDate()-i);var v=S.days[dayKey(d)]||0;max=Math.max(max,v);cols.push({v:v,l:d.toLocaleDateString(undefined,{weekday:'short'})})}
+  $('hist').innerHTML=cols.map(function(c){return'<div class="hcol"><em>'+c.v+'</em><div class="hbar" style="height:'+Math.round(c.v/max*58)+'px"></div><small>'+c.l+'</small></div>'}).join('');
+}
+function renderChips(){
+  var items=PRESETS.concat(['Surprise me']);
+  $('chips').innerHTML=items.map(function(m){
+    var on=(m==='Surprise me'&&S.mode==='surprise')||(S.mode==='preset'&&S.msg===m)&&m!=='Surprise me';
+    return'<button class="chip" aria-pressed="'+on+'" data-m="'+m.replace(/"/g,'&quot;')+'">'+m+'</button>'}).join('');
+}
+$('chips').addEventListener('click',function(e){
+  var b=e.target.closest('.chip');if(!b)return;var m=b.getAttribute('data-m');
+  if(m==='Surprise me'){S.mode='surprise'}else{S.mode='preset';S.msg=m}
+  $('custom').value='';S.custom='';save();renderChips()
+});
+$('custom').addEventListener('input',function(){
+  S.custom=this.value.trim();S.mode=S.custom?'custom':(S.mode==='custom'?'preset':S.mode);save();renderChips()
+});
+function pickMsg(){
+  if(S.mode==='custom'&&S.custom)return S.custom;
+  if(S.mode==='surprise')return PRESETS[Math.floor(Math.random()*PRESETS.length)];
+  return S.msg
+}
+
+/* ---------- reminders ---------- */
+var ac=null,timerId=null,lock=null,bannerTimer;
+function unlock(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.resume)ac.resume()}catch(e){}}
+function chime(){
+  if(!S.sound||!ac)return;
+  try{[523.25,783.99].forEach(function(f,i){var o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.28;o.type='sine';o.frequency.value=f;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.18,t+.03);g.gain.exponentialRampToValueAtTime(.0001,t+1.6);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+1.7)})}catch(e){}
+}
+function showBanner(msg){
+  $('bmsg').textContent=msg;$('banner').hidden=false;$('amen').focus({preventScroll:true});
+  clearTimeout(bannerTimer);bannerTimer=setTimeout(function(){$('banner').hidden=true},45000)
+}
+function deliver(msg){
+  chime();
+  if(S.vib&&navigator.vibrate){try{navigator.vibrate([180,90,180])}catch(e){}}
+  if(S.note&&document.hidden&&window.Notification&&Notification.permission==='granted'){try{new Notification('PrayPrompt',{body:msg})}catch(e){}}
+  showBanner(msg)
+}
+function fire(){
+  S.total++;var k=dayKey();S.days[k]=(S.days[k]||0)+1;
+  var keys=Object.keys(S.days).sort();while(keys.length>60)delete S.days[keys.shift()];
+  save();render();deliver(pickMsg())
+}
+function tick(){if(Math.random()<1/secs())fire()}
+async function wake(){try{if(navigator.wakeLock&&!document.hidden){lock=await navigator.wakeLock.request('screen')}}catch(e){}}
+function begin(){clearInterval(timerId);timerId=setInterval(tick,1000);wake()}
+function halt(){clearInterval(timerId);timerId=null;try{if(lock){lock.release();lock=null}}catch(e){}}
+$('start').addEventListener('click',function(){unlock();S.running=true;save();begin();render()});
+$('stop').addEventListener('click',function(){S.running=false;save();halt();render()});
+$('amen').addEventListener('click',function(){$('banner').hidden=true});
+$('preview').addEventListener('click',function(){unlock();deliver(pickMsg())});
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&S.running){wake()}ensureBg(false)});
+
+/* ---------- toggles, reset ---------- */
+$('tSound').checked=!!S.sound;$('tVib').checked=!!S.vib;$('tNot').checked=!!S.note;
+$('tSound').addEventListener('change',function(){S.sound=this.checked;save();if(S.sound)unlock()});
+$('tVib').addEventListener('change',function(){S.vib=this.checked;save()});
+if(!navigator.vibrate){$('vibSmall').textContent='Not supported by iPhone web pages. The chime is used instead.'}
+if(!window.Notification){$('tNot').disabled=true;$('notSmall').textContent='Not available in this browser.'}
+$('tNot').addEventListener('change',function(){
+  var box=this;S.note=box.checked;save();
+  if(box.checked&&window.Notification&&Notification.permission==='default'){try{Notification.requestPermission().then(function(p){if(p!=='granted'){S.note=false;box.checked=false;save()}})}catch(e){}}
+});
+function askReset(){
+  $('resetRow').innerHTML='<span>Reset all counts and history?</span><button class="danger" id="yes">Reset</button><button class="ghost" id="no">Cancel</button>';
+  $('yes').onclick=function(){S.total=0;S.days={};save();restoreReset();render()};
+  $('no').onclick=restoreReset
+}
+function restoreReset(){$('resetRow').innerHTML='<button class="link" id="reset">Reset counts</button>';$('reset').onclick=askReset}
+$('reset').onclick=askReset;
+
+/* ---------- init ---------- */
+wh=mkWheel($('wh'),25,function(){return S.h},setH);
+wm=mkWheel($('wm'),60,function(){return S.m},setM);
+renderChips();$('custom').value=S.mode==='custom'?S.custom:'';
+render();
+setTimeout(function(){wh.go(S.h);wm.go(S.m)},60);
+ensureBg(true);requestAnimationFrame(loop);setInterval(function(){ensureBg(false)},20000);
+if(S.running){begin()}
+})();
+</script>
+</body>
+</html>
